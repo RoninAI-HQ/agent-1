@@ -1,11 +1,12 @@
 import TokenCounter from "./TokenCounter.js";
 import { getLLMClient } from "./client.js";
+import { CONTEXT_LIMITS } from "../config/constants.js";
 
 class ContextManager {
   constructor(options = {}) {
-    this.maxTokens = options.maxTokens || 16000;
-    this.compressionTrigger = options.compressionTrigger || 0.7;
-    this.minMessagesToKeep = options.minMessagesToKeep || 6;
+    this.maxTokens = options.maxTokens || CONTEXT_LIMITS.DEFAULT_MAX_TOKENS;
+    this.compressionTrigger = options.compressionTrigger || CONTEXT_LIMITS.COMPRESSION_TRIGGER_RATIO;
+    this.minMessagesToKeep = options.minMessagesToKeep || CONTEXT_LIMITS.MIN_MESSAGES_TO_KEEP;
     this.model = options.model || null;
     this.messages = [];
     this.summary = null;
@@ -38,7 +39,7 @@ class ContextManager {
 
     const response = await getLLMClient().createMessage({
       model: this.model,
-      maxTokens: 500,
+      maxTokens: CONTEXT_LIMITS.COMPRESSION_SUMMARY_MAX_TOKENS,
       messages: [{
         role: "user",
         content: `Summarize this conversation, preserving key facts, decisions, and any research/content produced:\n\n${formatted}\n\nCONCISE SUMMARY:`

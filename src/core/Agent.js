@@ -5,6 +5,7 @@ import WorkingMemory from "./WorkingMemory.js";
 import ToolExecutor from "./ToolExecutor.js";
 import Planner from "./Planner.js";
 import { EventTypes } from "../events.js";
+import { AGENT_LIMITS } from "../config/constants.js";
 
 /**
  * Agent - Generic agent with preset-based configuration
@@ -19,12 +20,16 @@ class Agent extends EventEmitter {
    * @param {ToolRegistry} registry - Tool registry with registered tools
    * @param {Object} options - Agent options
    * @param {PermissionManager} options.permissionManager - Permission manager for tool approval
+   * @param {Object} options.llmClient - Optional LLM client (for testing/DI)
    */
   constructor(preset, registry, options = {}) {
     super();
     this.preset = preset;
     this.registry = registry;
     this.options = options;
+
+    // Store LLM client (injected or will use default)
+    this.llmClient = options.llmClient || null;
 
     // Initialize components
     this.contextManager = new ContextManager({ ...options, model: preset.model });
@@ -40,10 +45,20 @@ class Agent extends EventEmitter {
       emitFn,
       options.permissionManager || null
     );
-    this.planner = new Planner(preset, registry, emitFn);
+
+    // Pass LLM client to planner for DI
+    this.planner = new Planner(preset, registry, emitFn, this.llmClient);
 
     this.verbose = options.verbose ?? false;
     this.aborted = false;
+  }
+
+  /**
+   * Get the LLM client (injected or default)
+   * @returns {Object} LLM client
+   */
+  getLLM() {
+    return this.llmClient || getLLMClient();
   }
 
   /**
@@ -104,7 +119,7 @@ class Agent extends EventEmitter {
         });
 
         // Small delay to avoid rate limits
-        await this.delay(500);
+        await this.delay(AGENT_LIMITS.RATE_LIMIT_DELAY_MS);
       }
 
       // Build result using preset's extractors
@@ -138,15 +153,37 @@ class Agent extends EventEmitter {
    * @param {Object} step - Step to execute
    */
   async executeStep(step) {
-    // Build context
+    const { systemPrompt, toolSchemas, messages } = this.buildStepContext(step);
+    const maxIterations = this.preset.maxIterationsPerStep || AGENT_LIMITS.DEFAULT_MAX_ITERATIONS;
+
+    for (let iteration = 0; iteration < maxIterations; iteration++) {
+      if (this.aborted) {
+        throw new Error("Agent aborted");
+      }
+
+      const response = await this.callLLM(systemPrompt, toolSchemas, messages);
+
+      if (response.stopReason === "tool_use") {
+        await this.processToolUseResponse(response, messages);
+      } else if (response.stopReason === "end_turn") {
+        await this.processEndTurnResponse(response);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Build context for step execution
+   * @param {Object} step - Step to execute
+   * @returns {Object} Context with systemPrompt, toolSchemas, and messages
+   */
+  buildStepContext(step) {
     const memoryContext = this.workingMemory.getContext();
 
-    // Build system prompt using preset's prompt builder
     const systemPrompt = this.preset.stepPrompt
       ? this.preset.stepPrompt(step, memoryContext, this.workingMemory)
       : this.buildDefaultStepPrompt(step, memoryContext);
 
-    // Get tool schemas for this step
     const toolSchemas = this.registry.getSchemas(this.preset.tools);
 
     const messages = [
@@ -154,57 +191,61 @@ class Agent extends EventEmitter {
       { role: "user", content: `Execute step ${step.id}: ${step.action}` }
     ];
 
-    // Agent loop for this step
-    let iterations = 0;
-    const maxIterations = this.preset.maxIterationsPerStep || 5;
+    return { systemPrompt, toolSchemas, messages };
+  }
 
-    while (iterations < maxIterations) {
-      if (this.aborted) {
-        throw new Error("Agent aborted");
+  /**
+   * Call the LLM with step context
+   * @param {string} systemPrompt - System prompt
+   * @param {Array} toolSchemas - Available tool schemas
+   * @param {Array} messages - Conversation messages
+   * @returns {Promise<Object>} LLM response
+   */
+  async callLLM(systemPrompt, toolSchemas, messages) {
+    return this.getLLM().createMessage({
+      model: this.preset.model,
+      maxTokens: this.preset.stepMaxTokens || AGENT_LIMITS.STEP_MAX_TOKENS,
+      system: systemPrompt,
+      tools: toolSchemas,
+      messages
+    });
+  }
+
+  /**
+   * Process a tool_use response from the LLM
+   * @param {Object} response - LLM response
+   * @param {Array} messages - Messages array to update
+   */
+  async processToolUseResponse(response, messages) {
+    messages.push({ role: "assistant", content: response.content });
+
+    const toolResults = [];
+    for (const block of response.content) {
+      if (block.type === "tool_use") {
+        const result = await this.toolExecutor.execute(block.name, block.input);
+        toolResults.push({
+          type: "tool_result",
+          tool_use_id: block.id,
+          content: JSON.stringify(result)
+        });
       }
+    }
 
-      iterations++;
+    messages.push({ role: "user", content: toolResults });
+  }
 
-      const response = await getLLMClient().createMessage({
-        model: this.preset.model,
-        maxTokens: this.preset.stepMaxTokens || 4000,
-        system: systemPrompt,
-        tools: toolSchemas,
-        messages: messages
-      });
+  /**
+   * Process an end_turn response from the LLM
+   * @param {Object} response - LLM response
+   */
+  async processEndTurnResponse(response) {
+    const text = response.content
+      .filter(b => b.type === "text")
+      .map(b => b.text)
+      .join("\n");
 
-      // Process response
-      if (response.stopReason === "tool_use") {
-        // Add assistant message to history
-        messages.push({ role: "assistant", content: response.content });
-
-        // Execute tools
-        const toolResults = [];
-        for (const block of response.content) {
-          if (block.type === "tool_use") {
-            const result = await this.toolExecutor.execute(block.name, block.input);
-            toolResults.push({
-              type: "tool_result",
-              tool_use_id: block.id,
-              content: JSON.stringify(result)
-            });
-          }
-        }
-
-        messages.push({ role: "user", content: toolResults });
-      } else if (response.stopReason === "end_turn") {
-        // Step complete
-        const text = response.content
-          .filter(b => b.type === "text")
-          .map(b => b.text)
-          .join("\n");
-
-        if (text) {
-          await this.contextManager.addMessage({ role: "assistant", content: text });
-        }
-
-        break;
-      }
+    if (text) {
+      await this.contextManager.addMessage({ role: "assistant", content: text });
     }
   }
 

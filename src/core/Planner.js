@@ -1,5 +1,6 @@
 import { getLLMClient } from "./client.js";
 import { EventTypes } from "../events.js";
+import { AGENT_LIMITS } from "../config/constants.js";
 
 /**
  * Planner - Dynamic plan creation with preset awareness
@@ -13,11 +14,21 @@ class Planner {
    * @param {Object} preset - Preset configuration
    * @param {ToolRegistry} registry - Tool registry instance
    * @param {Function} eventEmitter - Event emitter function
+   * @param {Object} llmClient - Optional LLM client (for testing/DI)
    */
-  constructor(preset, registry, eventEmitter = null) {
+  constructor(preset, registry, eventEmitter = null, llmClient = null) {
     this.preset = preset;
     this.registry = registry;
     this.emitter = eventEmitter;
+    this.llmClient = llmClient;
+  }
+
+  /**
+   * Get the LLM client (injected or default)
+   * @returns {Object} LLM client
+   */
+  getLLM() {
+    return this.llmClient || getLLMClient();
   }
 
   /**
@@ -72,9 +83,9 @@ class Planner {
       prompt = this.buildDefaultPrompt(goal, toolDescriptions, phaseList);
     }
 
-    const response = await getLLMClient().createMessage({
+    const response = await this.getLLM().createMessage({
       model: this.preset.model,
-      maxTokens: this.preset.plannerMaxTokens || 1500,
+      maxTokens: this.preset.plannerMaxTokens || AGENT_LIMITS.PLANNER_MAX_TOKENS,
       messages: [{ role: "user", content: prompt }]
     });
 
@@ -124,11 +135,16 @@ class Planner {
       raw.replace(/[\x00-\x1f]/g, " ").replace(/,\s*([}\]])/g, "$1")
     ];
 
+    let lastError;
     for (const attempt of attempts) {
-      try { return JSON.parse(attempt); } catch {}
+      try {
+        return JSON.parse(attempt);
+      } catch (err) {
+        lastError = err;
+      }
     }
 
-    throw new Error("Failed to parse plan: LLM returned malformed JSON");
+    throw new Error(`Failed to parse plan: LLM returned malformed JSON - ${lastError?.message || "unknown error"}`);
   }
 
   /**

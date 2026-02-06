@@ -1,35 +1,22 @@
+import { createBrowserTool, getPageInfo } from "./baseBrowserTool.js";
+
 export default function createBrowserBack(session) {
-  return {
+  return createBrowserTool(session, {
     name: "browser_back",
-    schema: {
-      name: "browser_back",
-      description: "Go back to the previous page in browser history.",
-      input_schema: {
-        type: "object",
-        properties: {},
-        required: []
-      }
+    description: "Go back to the previous page in browser history.",
+    inputSchema: {
+      properties: {},
+      required: []
     },
-    execute: async () => {
-      const page = await session.getPage();
+    handler: async (page) => {
+      await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 });
+      const { title, url } = await getPageInfo(page);
 
-      try {
-        await page.goBack({ waitUntil: "domcontentloaded", timeout: 15000 });
-        const title = await page.title();
-        const url = page.url();
-
-        return {
-          success: true,
-          message: `Went back to "${title}" (${url})`,
-          url,
-          title
-        };
-      } catch (error) {
-        return {
-          success: false,
-          error: `Go back failed: ${error.message}`
-        };
-      }
+      return {
+        message: `Went back to "${title}" (${url})`,
+        url,
+        title
+      };
     }
-  };
+  });
 }

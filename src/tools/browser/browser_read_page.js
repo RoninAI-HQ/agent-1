@@ -1,5 +1,7 @@
-const MAX_TEXT_LENGTH = 4000;
-const MAX_ELEMENTS = 50;
+import { BROWSER_LIMITS } from "../../config/constants.js";
+
+const MAX_TEXT_LENGTH = BROWSER_LIMITS.MAX_TEXT_LENGTH;
+const MAX_ELEMENTS = BROWSER_LIMITS.MAX_ELEMENTS;
 
 function extractPageContent(maxText, maxElements) {
   function getSelector(el) {
@@ -108,55 +110,92 @@ function extractPageContent(maxText, maxElements) {
   };
 }
 
-function formatOutput(data) {
-  let out = `URL: ${data.url}\nTitle: ${data.title}\n`;
+/**
+ * Format links section
+ * @param {Object} links - Links data with items and total
+ * @returns {string} Formatted links section
+ */
+function formatLinks(links) {
+  if (links.items.length === 0) return "";
 
-  out += `\n== PAGE TEXT ==\n${data.text}\n`;
+  const showing = links.total > links.items.length
+    ? `, showing first ${links.items.length}`
+    : "";
+  let out = `\n== LINKS (${links.total} found${showing}) ==\n`;
 
-  if (data.links.items.length > 0) {
-    const showing =
-      data.links.total > data.links.items.length
-        ? `, showing first ${data.links.items.length}`
-        : "";
-    out += `\n== LINKS (${data.links.total} found${showing}) ==\n`;
-    for (const l of data.links.items) {
-      out += `[${l.ref}] "${l.text}" -> ${l.href} (selector: ${l.selector})\n`;
-    }
+  for (const l of links.items) {
+    out += `[${l.ref}] "${l.text}" -> ${l.href} (selector: ${l.selector})\n`;
   }
-
-  if (data.buttons.items.length > 0) {
-    out += `\n== BUTTONS (${data.buttons.total} found) ==\n`;
-    for (const b of data.buttons.items) {
-      out += `[${b.ref}] "${b.text}" (selector: ${b.selector})\n`;
-    }
-  }
-
-  if (data.inputs.items.length > 0) {
-    out += `\n== FORM INPUTS (${data.inputs.total} found) ==\n`;
-    for (const inp of data.inputs.items) {
-      let line = `[${inp.ref}] ${inp.type} "${inp.label}" (selector: ${inp.selector}) value="${inp.value}"`;
-      if (inp.options) {
-        line += ` options: [${inp.options.map((o) => `"${o}"`).join(", ")}] selected: "${inp.selectedValue}"`;
-      }
-      out += line + "\n";
-    }
-  }
-
-  const scrollable = data.scroll.height > data.scroll.viewport;
-  const scrollPct = scrollable
-    ? Math.round(
-        (data.scroll.top / (data.scroll.height - data.scroll.viewport)) * 100
-      )
-    : 0;
-  const scrollPos =
-    data.scroll.top === 0
-      ? "top"
-      : scrollPct >= 95
-        ? "bottom"
-        : `${scrollPct}%`;
-  out += `\n== PAGE INFO ==\nScroll position: ${data.scroll.top}/${data.scroll.height} (${scrollPos})\n`;
-
   return out;
+}
+
+/**
+ * Format buttons section
+ * @param {Object} buttons - Buttons data with items and total
+ * @returns {string} Formatted buttons section
+ */
+function formatButtons(buttons) {
+  if (buttons.items.length === 0) return "";
+
+  let out = `\n== BUTTONS (${buttons.total} found) ==\n`;
+  for (const b of buttons.items) {
+    out += `[${b.ref}] "${b.text}" (selector: ${b.selector})\n`;
+  }
+  return out;
+}
+
+/**
+ * Format form inputs section
+ * @param {Object} inputs - Inputs data with items and total
+ * @returns {string} Formatted inputs section
+ */
+function formatInputs(inputs) {
+  if (inputs.items.length === 0) return "";
+
+  let out = `\n== FORM INPUTS (${inputs.total} found) ==\n`;
+  for (const inp of inputs.items) {
+    let line = `[${inp.ref}] ${inp.type} "${inp.label}" (selector: ${inp.selector}) value="${inp.value}"`;
+    if (inp.options) {
+      line += ` options: [${inp.options.map((o) => `"${o}"`).join(", ")}] selected: "${inp.selectedValue}"`;
+    }
+    out += line + "\n";
+  }
+  return out;
+}
+
+/**
+ * Format scroll info section
+ * @param {Object} scroll - Scroll data with top, height, viewport
+ * @returns {string} Formatted scroll section
+ */
+function formatScrollInfo(scroll) {
+  const scrollable = scroll.height > scroll.viewport;
+  const scrollPct = scrollable
+    ? Math.round((scroll.top / (scroll.height - scroll.viewport)) * 100)
+    : 0;
+  const scrollPos = scroll.top === 0
+    ? "top"
+    : scrollPct >= 95
+      ? "bottom"
+      : `${scrollPct}%`;
+
+  return `\n== PAGE INFO ==\nScroll position: ${scroll.top}/${scroll.height} (${scrollPos})\n`;
+}
+
+/**
+ * Format full page output
+ * @param {Object} data - Page data from extractPageContent
+ * @returns {string} Formatted output string
+ */
+function formatOutput(data) {
+  return [
+    `URL: ${data.url}\nTitle: ${data.title}\n`,
+    `\n== PAGE TEXT ==\n${data.text}\n`,
+    formatLinks(data.links),
+    formatButtons(data.buttons),
+    formatInputs(data.inputs),
+    formatScrollInfo(data.scroll)
+  ].join("");
 }
 
 export default function createBrowserReadPage(session) {

@@ -1,3 +1,5 @@
+import { BROWSER_LIMITS } from "../../config/constants.js";
+
 export default function createBrowserClick(session) {
   return {
     name: "browser_click",
@@ -59,13 +61,15 @@ export default function createBrowserClick(session) {
         }
 
         await page.click(selector);
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, BROWSER_LIMITS.POST_CLICK_DELAY_MS));
 
-        // Clean up temp attribute
+        // Clean up temp attribute (non-critical, log warning on failure)
         await page.evaluate(() => {
           const el = document.querySelector("[data-agent-click-target]");
           if (el) el.removeAttribute("data-agent-click-target");
-        }).catch(() => {});
+        }).catch((err) => {
+          console.warn("browser_click: cleanup failed:", err.message);
+        });
 
         const title = await page.title();
         const url = page.url();
