@@ -68,6 +68,7 @@ export default class ProgressRenderer {
    * Attach to agent and subscribe to events
    */
   attach(agent) {
+    agent.on("agent:started", () => this.onAgentStarted());
     agent.on("plan:created", (data) => this.onPlanCreated(data));
     agent.on("step:start", (data) => this.onStepStart(data));
     agent.on("step:complete", (data) => this.onStepComplete(data));
@@ -133,7 +134,16 @@ export default class ProgressRenderer {
 
   // --- Event Handlers ---
 
+  onAgentStarted() {
+    this.planSpinner = new Spinner(this.writer);
+    this.planSpinner.start("Analyzing task and creating plan...", "  ", fmt.cyan);
+  }
+
   onPlanCreated({ plan }) {
+    if (this.planSpinner) {
+      this.planSpinner.stop();
+      this.planSpinner = null;
+    }
     this.writer.writeLine(
       `${fmt.green}${TREE.bullet}${fmt.reset} ${fmt.bold}Plan${fmt.reset}(${plan.approach})`
     );
