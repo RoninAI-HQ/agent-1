@@ -1,7 +1,7 @@
 import { createBrowserTool } from "./baseBrowserTool.js";
 
-export default function createBrowserType(session) {
-  return createBrowserTool(session, {
+export default function createBrowserType() {
+  return createBrowserTool({
     name: "browser_type",
     description:
       "Type text into a form field on the current page. Clears the field first by default.",

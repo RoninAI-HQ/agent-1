@@ -18,15 +18,15 @@ export const BROWSER_TOOL_NAMES = [
   "browser_close"
 ];
 
-export function createBrowserTools(session) {
+export function createBrowserTools() {
   return [
-    createBrowserNavigate(session),
-    createBrowserReadPage(session),
-    createBrowserClick(session),
-    createBrowserType(session),
-    createBrowserSelect(session),
-    createBrowserScroll(session),
-    createBrowserBack(session),
-    createBrowserClose(session)
+    createBrowserNavigate(),
+    createBrowserReadPage(),
+    createBrowserClick(),
+    createBrowserType(),
+    createBrowserSelect(),
+    createBrowserScroll(),
+    createBrowserBack(),
+    createBrowserClose()
   ];
 }

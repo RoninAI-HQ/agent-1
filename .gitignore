@@ -6,4 +6,4 @@ claude
 .vscode
 projects
 /debug
-coverage/
+coverage/temp*

@@ -1,6 +1,6 @@
 import { BROWSER_LIMITS } from "../../config/constants.js";
 
-export default function createBrowserClick(session) {
+export default function createBrowserClick() {
   return {
     name: "browser_click",
     schema: {
@@ -24,12 +24,12 @@ export default function createBrowserClick(session) {
         required: []
       }
     },
-    execute: async ({ selector, text }) => {
+    execute: async ({ selector, text }, { getBrowserSession }) => {
       if (!selector && !text) {
         return { success: false, error: "Provide either 'selector' or 'text'" };
       }
 
-      const page = await session.getPage();
+      const page = await getBrowserSession().getPage();
 
       try {
         if (text && !selector) {

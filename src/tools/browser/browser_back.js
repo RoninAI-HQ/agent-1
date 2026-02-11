@@ -1,7 +1,7 @@
 import { createBrowserTool, getPageInfo } from "./baseBrowserTool.js";
 
-export default function createBrowserBack(session) {
-  return createBrowserTool(session, {
+export default function createBrowserBack() {
+  return createBrowserTool({
     name: "browser_back",
     description: "Go back to the previous page in browser history.",
     inputSchema: {

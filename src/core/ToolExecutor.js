@@ -16,7 +16,7 @@ export class ToolDeniedError extends Error {
  * ToolExecutor - Registry-based tool execution
  *
  * Executes tools by looking them up in the registry and
- * passing the appropriate context (memory, emit) to them.
+ * passing the appropriate context (memory, emit, getBrowserSession) to them.
  */
 class ToolExecutor {
   /**
@@ -25,12 +25,14 @@ class ToolExecutor {
    * @param {WorkingMemory} memory - Working memory instance
    * @param {Function} eventEmitter - Event emitter function (type, data) => void
    * @param {PermissionManager} permissionManager - Permission manager instance (optional)
+   * @param {Function} getBrowserSession - Function to get browser session (optional)
    */
-  constructor(registry, memory, eventEmitter = null, permissionManager = null) {
+  constructor(registry, memory, eventEmitter = null, permissionManager = null, getBrowserSession = null) {
     this.registry = registry;
     this.memory = memory;
     this.emitter = eventEmitter;
     this.permissionManager = permissionManager;
+    this.getBrowserSession = getBrowserSession;
   }
 
   /**
@@ -71,7 +73,8 @@ class ToolExecutor {
         // Execute with context
         result = await executor(input, {
           memory: this.memory,
-          emit: (type, data) => this.emit(type, data)
+          emit: (type, data) => this.emit(type, data),
+          getBrowserSession: this.getBrowserSession
         });
       }
     } catch (error) {

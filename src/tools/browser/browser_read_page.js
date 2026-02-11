@@ -198,7 +198,7 @@ function formatOutput(data) {
   ].join("");
 }
 
-export default function createBrowserReadPage(session) {
+export default function createBrowserReadPage() {
   return {
     name: "browser_read_page",
     schema: {
@@ -211,9 +211,9 @@ export default function createBrowserReadPage(session) {
         required: []
       }
     },
-    execute: async () => {
+    execute: async (_input, { getBrowserSession }) => {
       try {
-        const page = await session.getPage();
+        const page = await getBrowserSession().getPage();
         const data = await page.evaluate(
           extractPageContent,
           MAX_TEXT_LENGTH,

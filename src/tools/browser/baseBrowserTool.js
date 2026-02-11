@@ -3,7 +3,6 @@ import { success, failure } from "../../utils/toolResponse.js";
 /**
  * Create a browser tool with standardized error handling
  *
- * @param {Object} session - Browser session
  * @param {Object} config - Tool configuration
  * @param {string} config.name - Tool name
  * @param {string} config.description - Tool description
@@ -11,7 +10,7 @@ import { success, failure } from "../../utils/toolResponse.js";
  * @param {Function} config.handler - Async function (page, input) => result
  * @returns {Object} Tool definition
  */
-export function createBrowserTool(session, config) {
+export function createBrowserTool(config) {
   return {
     name: config.name,
     schema: {
@@ -23,9 +22,9 @@ export function createBrowserTool(session, config) {
         required: config.inputSchema?.required || []
       }
     },
-    execute: async (input) => {
+    execute: async (input, { getBrowserSession }) => {
       try {
-        const page = await session.getPage();
+        const page = await getBrowserSession().getPage();
         const result = await config.handler(page, input);
 
         // If handler returns an object with success property, use it directly

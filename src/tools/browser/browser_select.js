@@ -1,8 +1,8 @@
 import { createBrowserTool } from "./baseBrowserTool.js";
 import { failure } from "../../utils/toolResponse.js";
 
-export default function createBrowserSelect(session) {
-  return createBrowserTool(session, {
+export default function createBrowserSelect() {
+  return createBrowserTool({
     name: "browser_select",
     description:
       "Select an option from a dropdown/select element on the current page.",

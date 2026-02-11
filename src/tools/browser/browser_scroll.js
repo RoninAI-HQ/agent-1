@@ -1,7 +1,7 @@
 import { createBrowserTool } from "./baseBrowserTool.js";
 
-export default function createBrowserScroll(session) {
-  return createBrowserTool(session, {
+export default function createBrowserScroll() {
+  return createBrowserTool({
     name: "browser_scroll",
     description:
       "Scroll the current page up or down. Use this to see more content on long pages.",

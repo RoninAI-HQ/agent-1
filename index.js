@@ -5,91 +5,69 @@ import ToolRegistry from "./src/core/ToolRegistry.js";
 import { ToolDeniedError } from "./src/core/ToolExecutor.js";
 import PermissionManager from "./src/core/PermissionManager.js";
 import { createAgentConfig } from "./src/config/index.js";
-import { createBrowserSession } from "./src/tools/browser/sessions/index.js";
 import { BROWSER_TOOL_NAMES, createBrowserTools } from "./src/tools/browser/index.js";
 import { initLLMClient } from "./src/core/client.js";
 import { DEFAULT_MODELS } from "./src/core/providers/index.js";
 import DebugLogger from "./src/debug/DebugLogger.js";
 import { parseCLI, generateHelp } from "./src/cli/index.js";
-import { ProgressRenderer } from "./src/display/index.js";
+import { ProgressRenderer as ProgressLogger } from "./src/display/index.js";
 
 async function main() {
-  const { config, errors } = parseCLI(process.argv);
-
-  if (errors.length > 0) {
-    errors.forEach(err => console.error(`Error: ${err}`));
-    console.error("\n" + generateHelp());
-    process.exit(1);
+  const renderer = new ProgressLogger();
+  
+  const { config, errors } = parseCLI( process.argv );
+  if( errors.length > 0 ) {
+    errors.forEach( err => console.error( `Error: ${err}` ) );
+    console.error( "\n" + generateHelp() );
+    process.exit( 1 );
   }
 
-  const { browser: browserType, headless, provider, model, debug, task } = config;
-
-  if (!task) {
-    console.error(generateHelp());
-    process.exit(1);
-  }
-
-  // Create renderer for progress display
-  const renderer = new ProgressRenderer();
-
-  // Initialize LLM provider
   try {
-    initLLMClient(provider, { defaultModel: model || undefined });
+    initLLMClient(config.provider, { 
+      defaultModel: config.model || DEFAULT_MODELS[ config.provider ]
+    });
   } catch (error) {
-    renderer.renderError(error.message);
+    console.error( error.message );
     process.exit(1);
   }
 
-  const displayModel = model || DEFAULT_MODELS[provider];
-  renderer.renderProvider(provider, displayModel);
+  renderer.renderProvider( config.provider, ( config.model || DEFAULT_MODELS[ config.provider ] ) );
 
-  let session = null;
-  let agentConfig = null;
+  const browserTools = createBrowserTools();
 
-  if (browserType) {
-    if (!headless && browserType === "lightpanda") {
-      console.error("Error: Lightpanda only supports headless mode. Use --headless true or choose a different browser (e.g. chrome).");
-      process.exit(1);
-    }
-    session = createBrowserSession(browserType, { headless });
-    const browserTools = createBrowserTools(session);
-    agentConfig = createAgentConfig({
-      browserToolNames: BROWSER_TOOL_NAMES,
-      browserTools,
-      provider,
-      model
-    });
-  } else {
-    agentConfig = createAgentConfig({ provider, model });
-  }
+  const agentConfig = createAgentConfig({
+    browserToolNames: BROWSER_TOOL_NAMES,
+    browserTools,
+    provider: config.provider,
+    model: config.model
+  });
 
   const { agent, approvalHandler } = await createAgent(agentConfig);
 
-  // Attach renderer to agent events
   renderer.attach(agent);
 
-  if (debug) {
+  if (config.debug) {
     const debugLogger = new DebugLogger(agent);
     renderer.renderDebug(debugLogger.getDir());
   }
 
-  renderer.renderTask(task);
+  renderer.renderTask(config.task);
 
-  const startTime = Date.now();
   try {
-    const result = await agent.run(task);
+    const startTime = Date.now();
+    const result = await agent.run( config.task );
     const elapsed = Date.now() - startTime;
-    renderer.renderResult(result, elapsed);
-  } catch (error) {
-    if (error instanceof ToolDeniedError) {
-      renderer.renderAborted(error.message);
+
+    renderer.renderResult( result, elapsed );
+
+  } catch( error ) {
+    if( error instanceof ToolDeniedError ) {
+      renderer.renderAborted( error.message );
     } else {
       throw error;
     }
   } finally {
-    if (session) {
-      await session.close();
-    }
+    await agent.close();
     approvalHandler.close();
   }
 }

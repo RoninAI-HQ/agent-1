@@ -6,6 +6,7 @@ import ToolExecutor from "./ToolExecutor.js";
 import Planner from "./Planner.js";
 import { EventTypes } from "../events.js";
 import { AGENT_LIMITS } from "../config/constants.js";
+import { createBrowserSession } from "../tools/browser/sessions/index.js";
 
 /**
  * Agent - Generic agent with preset-based configuration
@@ -31,6 +32,9 @@ class Agent extends EventEmitter {
     // Store LLM client (injected or will use default)
     this.llmClient = options.llmClient || null;
 
+    // Browser session created lazily on first use
+    this._browserSession = null;
+
     // Initialize components
     this.contextManager = new ContextManager({ ...options, model: preset.model });
     this.workingMemory = new WorkingMemory(preset.initialState || {});
@@ -38,12 +42,13 @@ class Agent extends EventEmitter {
     // Create bound emit function
     const emitFn = (type, data) => this.emit(type, data);
 
-    // Pass permission manager to tool executor if provided
+    // Pass permission manager and browser session getter to tool executor
     this.toolExecutor = new ToolExecutor(
       registry,
       this.workingMemory,
       emitFn,
-      options.permissionManager || null
+      options.permissionManager || null,
+      () => this.getBrowserSession()
     );
 
     // Pass LLM client to planner for DI
@@ -51,6 +56,26 @@ class Agent extends EventEmitter {
 
     this.verbose = options.verbose ?? false;
     this.aborted = false;
+  }
+
+  /**
+   * Get or create the browser session (lazy initialization)
+   * @returns {Object} Browser session
+   */
+  getBrowserSession() {
+    if (!this._browserSession) {
+      this._browserSession = createBrowserSession("lightpanda");
+    }
+    return this._browserSession;
+  }
+
+  /**
+   * Close the agent and clean up resources
+   */
+  async close() {
+    if (this._browserSession?.isActive()) {
+      await this._browserSession.close();
+    }
   }
 
   /**

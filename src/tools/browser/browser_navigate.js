@@ -1,8 +1,8 @@
 import { createBrowserTool, getPageInfo } from "./baseBrowserTool.js";
 import { BROWSER_LIMITS } from "../../config/constants.js";
 
-export default function createBrowserNavigate(session) {
-  return createBrowserTool(session, {
+export default function createBrowserNavigate() {
+  return createBrowserTool({
     name: "browser_navigate",
     description:
       "Navigate the browser to a URL. Opens a headless browser if one isn't already open. Returns the page title and URL after navigation.",

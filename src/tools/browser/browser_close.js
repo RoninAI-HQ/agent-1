@@ -1,6 +1,6 @@
 import { EventTypes } from "../../events.js";
 
-export default function createBrowserClose(session) {
+export default function createBrowserClose() {
   return {
     name: "browser_close",
     schema: {
@@ -13,7 +13,8 @@ export default function createBrowserClose(session) {
         required: []
       }
     },
-    execute: async (_input, { emit }) => {
+    execute: async (_input, { getBrowserSession, emit }) => {
+      const session = getBrowserSession();
       if (!session.isActive()) {
         return { success: true, message: "Browser was not open" };
       }
