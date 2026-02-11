@@ -30,7 +30,7 @@ export const AGENT_LIMITS = {
   /** Maximum tokens for step execution */
   STEP_MAX_TOKENS: 4000,
   /** Maximum tokens for planner */
-  PLANNER_MAX_TOKENS: 1500
+  PLANNER_MAX_TOKENS: 4000
 };
 
 /**

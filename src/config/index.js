@@ -115,7 +115,7 @@ export function createAgentConfig({ browserToolNames = [], browserTools = [], pr
     // Agent configuration
     maxIterationsPerStep: 15,
     model: resolvedModel,
-    plannerMaxTokens: 1500,
+    plannerMaxTokens: 4000,
     stepMaxTokens: 4000
   };
 }

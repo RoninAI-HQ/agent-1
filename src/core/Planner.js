@@ -89,7 +89,15 @@ class Planner {
       messages: [{ role: "user", content: prompt }]
     });
 
-    const text = response.content[0].text;
+    // Extract text from response, filtering for text blocks only
+    const text = response.content
+      ?.filter(block => block.type === "text")
+      .map(block => block.text)
+      .join("\n");
+
+    if (!text) {
+      throw new Error(`Failed to create plan: LLM returned no text content. Response: ${JSON.stringify(response.content)}`);
+    }
 
     const plan = this._parseJSON(text);
     this.emit(EventTypes.PLAN_CREATED, { plan });
@@ -126,7 +134,13 @@ class Planner {
    */
   _parseJSON(text) {
     const raw = this._extractJSON(text);
-    if (!raw) throw new Error("Failed to parse plan: no JSON object found in response");
+    if (!raw) {
+      // Check if the text contains an opening brace - if so, likely truncated
+      if (text?.includes("{")) {
+        throw new Error("Failed to parse plan: JSON appears to be truncated. Try increasing PLANNER_MAX_TOKENS.");
+      }
+      throw new Error(`Failed to parse plan: no JSON object found in response. Text (first 500 chars): ${text?.slice(0, 500)}`);
+    }
 
     // Try raw first, then apply increasingly aggressive repairs
     const attempts = [
