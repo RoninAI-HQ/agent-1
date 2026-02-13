@@ -16,6 +16,25 @@ import { createBrowserSession } from "../tools/browser/sessions/index.js";
  */
 class Agent extends EventEmitter {
   /**
+   * Create an Agent with sensible defaults
+   *
+   * @param {Object} options - Configuration options
+   * @param {string} [options.provider="anthropic"] - LLM provider
+   * @param {string} [options.model] - Model name (defaults to provider's default)
+   * @param {Object[]} [options.tools=[]] - Additional tools to register
+   * @param {boolean} [options.includeBrowserTools=true] - Include browser tools
+   * @param {Function} [options.approvalHandler=null] - Approval callback for permissions
+   * @param {string} [options.workingDirectory=process.cwd()] - Directory for permissions file
+   * @param {boolean} [options.verbose=false] - Enable verbose logging
+   * @returns {Promise<Agent>}
+   */
+  static async create(options = {}) {
+    const { buildAgent } = await import("./AgentFactory.js");
+    const { agent } = await buildAgent(Agent, options);
+    return agent;
+  }
+
+  /**
    * Create a new Agent
    * @param {Object} preset - Preset configuration
    * @param {ToolRegistry} registry - Tool registry with registered tools

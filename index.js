@@ -1,12 +1,7 @@
 import "dotenv/config";
 import readline from "readline";
 import Agent from "./src/core/Agent.js";
-import ToolRegistry from "./src/core/ToolRegistry.js";
 import { ToolDeniedError } from "./src/core/ToolExecutor.js";
-import PermissionManager from "./src/core/PermissionManager.js";
-import { createAgentConfig } from "./src/config/index.js";
-import { BROWSER_TOOL_NAMES, createBrowserTools } from "./src/tools/browser/index.js";
-import { createProvider } from "./src/core/client.js";
 import { DEFAULT_MODELS } from "./src/core/providers/index.js";
 import DebugLogger from "./src/debug/DebugLogger.js";
 import { parseCLI, generateHelp } from "./src/cli/index.js";
@@ -24,16 +19,14 @@ async function main() {
 
   renderer.renderProvider( config.provider, ( config.model || DEFAULT_MODELS[ config.provider ] ), process.env.LLM_BASE_URL );
 
-  const browserTools = createBrowserTools();
+  const approvalHandler = createCLIApprovalHandler();
 
-  const agentConfig = createAgentConfig({
-    browserToolNames: BROWSER_TOOL_NAMES,
-    browserTools,
+  const agent = await Agent.create({
     provider: config.provider,
-    model: config.model
+    model: config.model,
+    approvalHandler: approvalHandler.handler,
+    verbose: true
   });
-
-  const { agent, approvalHandler } = await createAgent(agentConfig);
 
   renderer.attach(agent);
 
@@ -67,24 +60,7 @@ main().catch(console.error);
 
 // --- Helpers ---
 
-async function createAgent(agentConfig) {
-  const registry = new ToolRegistry();
-  registry.registerMany(agentConfig.toolImplementations);
-
-  const permissionManager = new PermissionManager(process.cwd());
-  await permissionManager.loadPermissions();
-
-  const approvalHandler = createApprovalHandler();
-  permissionManager.setApprovalHandler(approvalHandler.handler);
-
-  const agent = new Agent(agentConfig, registry, {
-    verbose: true,
-    permissionManager
-  });
-  return { agent, approvalHandler };
-}
-
-function createApprovalHandler() {
+function createCLIApprovalHandler() {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
