@@ -6,7 +6,7 @@ import { ToolDeniedError } from "./src/core/ToolExecutor.js";
 import PermissionManager from "./src/core/PermissionManager.js";
 import { createAgentConfig } from "./src/config/index.js";
 import { BROWSER_TOOL_NAMES, createBrowserTools } from "./src/tools/browser/index.js";
-import { initLLMClient } from "./src/core/client.js";
+import { createProvider } from "./src/core/client.js";
 import { DEFAULT_MODELS } from "./src/core/providers/index.js";
 import DebugLogger from "./src/debug/DebugLogger.js";
 import { parseCLI, generateHelp } from "./src/cli/index.js";
@@ -22,16 +22,7 @@ async function main() {
     process.exit( 1 );
   }
 
-  try {
-    initLLMClient(config.provider, { 
-      defaultModel: config.model || DEFAULT_MODELS[ config.provider ]
-    });
-  } catch (error) {
-    console.error( error.message );
-    process.exit(1);
-  }
-
-  renderer.renderProvider( config.provider, ( config.model || DEFAULT_MODELS[ config.provider ] ) );
+  renderer.renderProvider( config.provider, ( config.model || DEFAULT_MODELS[ config.provider ] ), process.env.LLM_BASE_URL );
 
   const browserTools = createBrowserTools();
 

@@ -5,12 +5,11 @@ class OpenAIProvider extends LLMProvider {
   constructor(options = {}) {
     super({ defaultModel: options.defaultModel || "gpt-4o" });
 
-    const apiKey = options.apiKey || process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      throw new Error("OPENAI_API_KEY environment variable is required for OpenAI provider");
+    if (!options.apiKey) {
+      throw new Error("LLM_API_KEY environment variable is required for OpenAI provider");
     }
 
-    const clientOptions = { apiKey };
+    const clientOptions = { apiKey: options.apiKey };
     if (options.baseURL) clientOptions.baseURL = options.baseURL;
     this.client = new OpenAI(clientOptions);
   }

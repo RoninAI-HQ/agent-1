@@ -1,15 +1,36 @@
-import { createLLMProvider } from "./providers/index.js";
+import { VALID_PROVIDERS } from "./providers/index.js";
+import AnthropicProvider from "./providers/AnthropicProvider.js";
+import OpenAIProvider from "./providers/OpenAIProvider.js";
+import OllamaProvider from "./providers/OllamaProvider.js";
 
 let llmClient = null;
 
-/**
- * Initialize the LLM client with a specific provider
- * @param {string} provider - Provider name ("anthropic" or "openai")
- * @param {Object} options - Provider options (e.g. { defaultModel })
- */
-export function initLLMClient(provider, options = {}) {
-  llmClient = createLLMProvider(provider, options);
-  return llmClient;
+function getProviderOptions(options = {}) {
+  const apiKey = process.env.LLM_API_KEY;
+  const baseURL = process.env.LLM_BASE_URL;
+
+  return {
+    ...options,
+    ...(apiKey && { apiKey }),
+    ...(baseURL && { baseURL })
+  };
+}
+
+export function createProvider(provider, options = {}) {
+  const providerOptions = getProviderOptions(options);
+
+  switch (provider) {
+    case "anthropic":
+      return new AnthropicProvider(providerOptions);
+    case "openai":
+      return new OpenAIProvider(providerOptions);
+    case "ollama":
+      return new OllamaProvider(providerOptions);
+    default:
+      throw new Error(
+        `Unknown LLM provider: "${provider}". Valid providers: ${VALID_PROVIDERS.join(", ")}`
+      );
+  }
 }
 
 /**
@@ -18,7 +39,7 @@ export function initLLMClient(provider, options = {}) {
  */
 export function getLLMClient() {
   if (!llmClient) {
-    llmClient = createLLMProvider("anthropic");
+    llmClient = createProvider("anthropic");
   }
   return llmClient;
 }

@@ -84,10 +84,11 @@ export default class ProgressRenderer {
   /**
    * Render provider/model header
    */
-  renderProvider(provider, model) {
+  renderProvider(provider, model, baseURL) {
     this.writer.writeLine();
+    const baseURLDisplay = baseURL ? ` ${fmt.dim}baseURL=${baseURL}${fmt.reset}` : "";
     this.writer.writeLine(
-      `${fmt.cyan}${TREE.bullet}${fmt.reset} ${fmt.bold}Provider${fmt.reset}(${provider}) ${fmt.dim}model=${model}${fmt.reset}`
+      `${fmt.cyan}${TREE.bullet}${fmt.reset} ${fmt.bold}Provider${fmt.reset}(${provider}) ${fmt.dim}model=${model}${fmt.reset}${baseURLDisplay}`
     );
   }
 

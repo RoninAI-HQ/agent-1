@@ -58,9 +58,9 @@ export const ARG_DEFINITIONS = {
 
 export const ENV_VARS = [
   { name: "LLM_PROVIDER", description: "LLM provider (overridden by --provider)" },
+  { name: "LLM_API_KEY", description: "API key for the LLM provider" },
   { name: "LLM_MODEL", description: "Model name (overridden by --model)" },
-  { name: "OPENAI_API_KEY", description: "Required when using the openai provider" },
-  { name: "OLLAMA_BASE_URL", description: "Ollama server URL (default: http://localhost:11434/v1)" }
+  { name: "LLM_BASE_URL", description: "Base URL for the LLM API (for custom endpoints)" }
 ];
 
 export const EXAMPLES = [

@@ -4,9 +4,8 @@ class OllamaProvider extends OpenAIProvider {
   constructor(options = {}) {
     super({
       defaultModel: options.defaultModel || "llama3.2",
-      apiKey: "ollama",
-      baseURL: process.env.OLLAMA_BASE_URL || "http://localhost:11434/v1",
-      ...options
+      apiKey: options.apiKey || "ollama",
+      baseURL: options.baseURL || "http://localhost:11434/v1"
     });
   }
 
